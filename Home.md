@@ -1,146 +1,69 @@
-# h-agent
+**Use Claude Code, Codex, agy and Grok Build from one command line.** Open your preferred assistant, ask one question from a script, or let another assistant pick up a conversation without pasting the whole transcript.
 
-Unattended launcher for the agent CLIs — **Claude Code**, **Codex**, and
-**agy** — with safe defaults, command capture, and session forking. Everything
-installs into `~/.local/bin` and runs as your own user: no `sudo`, no new user,
-no daemon.
+[Install and sign in](https://github.com/h-network/h-agent/wiki/Install-and-launch) · [Share a conversation](https://github.com/h-network/h-agent/wiki/Sessions-and-context) · [Connect a local model](https://github.com/h-network/h-agent/wiki/Local-inference) · [Build an app](https://github.com/h-network/h-agent/wiki/HTTP-API-and-SDK)
 
-This page takes you from nothing to a running agent whose commands are logged.
+## Try it in a project
 
----
+Use a trusted directory. The standard installer sets up all four CLIs, seeds vendor settings and grants project trust to that directory. If you already manage your CLIs, see the [launcher-only install](https://github.com/h-network/h-agent/wiki/Install-and-launch#keep-your-existing-setup).
 
-## 1. Install
-
-One command installs `h-agent` plus the three CLIs:
-
-```console
-$ curl -fsSL https://raw.githubusercontent.com/h-network/h-agent/main/install.sh | bash
-Setting up Claude Code...
-✔ Claude Code successfully installed!
-  Version: 2.1.302
-...
-Codex CLI 0.163.0 installed successfully.
-...
-✓ Latest available version: 1.4.2
-✅ Antigravity CLI binary placed successfully at ~/.local/bin/agy
-installed h-agent to ~/.local/bin/h-agent
+```bash
+curl -fsSL https://raw.githubusercontent.com/h-network/h-agent/main/install.sh | bash
+export PATH="$HOME/.local/bin:$PATH"
+h-agent --help
 ```
 
-Each CLI installs independently — if one fails (a dead URL, a bad release), the
-installer says so and finishes the rest, then exits non-zero with a summary.
+**Direct launches and `run` skip approval prompts by default.** The next command leaves approvals to the vendor for this shell. Check your vendor settings too, especially on a shared machine.
 
----
-
-## 2. Add it to your PATH
-
-```console
-$ echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc" && source "$HOME/.bashrc"
-$ command -v h-agent
-/home/ubuntu/.local/bin/h-agent
+```bash
+export AGENT_SKIP_PERMISSIONS=0
+h-agent claude
 ```
 
----
+Sign in if prompted. You are now in Claude Code's own interface. After you exit, try `h-agent codex`, `h-agent agy` or `h-agent grok` to open a different one.
 
-## 3. Check it works
+## Hand a task to another assistant
 
-```console
-$ h-agent --help
-  ██╗  ██╗      █████╗  ██████╗ ███████╗███╗   ██╗████████╗
-  ██║  ██║     ██╔══██╗██╔════╝ ██╔════╝████╗  ██║╚══██╔══╝
-  ███████║     ███████║██║  ███╗█████╗  ██╔██╗ ██║   ██║
-  ██╔══██║     ██╔══██║██║   ██║██╔══╝  ██║╚██╗██║   ██║
-  ██║  ██║     ██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║
-  ╚═╝  ╚═╝     ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝
+In a trusted Git repository, sign in to the CLIs you want to use. These commands each print one answer and return you to the shell.
 
-  h-network/h-agent // unattended launcher for claude · codex · agy
-
-usage: h-agent [claude|agy|codex] [args...]
-       h-agent fork [claude|codex] [session-id]
-       h-agent probeProvider <url> [model-id]
-       h-agent --log [agent-name]
-
-  claude   --dangerously-skip-permissions, tools limited to
-           Bash/Read/Write/Edit/Glob/Grep
-  agy      --dangerously-skip-permissions
-  codex    --dangerously-bypass-approvals-and-sandbox
-  fork     fork a session into a new one, leaving the original untouched;
-           with a session id forks that one, otherwise the most recent
-  probeProvider
-           verify that an endpoint serves Claude's Anthropic protocol
-  --log    print the capture log (AGENT_CAPTURE_FILE); optionally filtered
-           to one CLI (claude/codex), AGENT_NAME label, or session id
+```bash
+h-agent run claude --session checkout \
+  "Checkout allows 20 requests per minute per customer. Summarize the rule."
+h-agent run codex --session checkout "Which boundary cases should we test?"
+h-agent run grok --session checkout --history-turns 2 \
+  "Turn the rule and tests into a short PR checklist."
 ```
 
-(`h-agent --help` also lists every `AGENT_*` environment knob.)
+You gave the limit only to Claude. Look for Codex to suggest testing requests 20 and 21 and Grok to include them in its checklist. The shared name `checkout` carries the conversation. You can also use one CLI throughout. Omit `--session` for a fresh question. [Choose exactly how much history to share](https://github.com/h-network/h-agent/wiki/Sessions-and-context).
 
----
+## Watch a handoff
 
-## 4. Authenticate
+The video uses a fictional routing incident as one example. Watch how the amount of shared context changes as the assistant changes.
 
-`h-agent` just launches the CLIs as you, so they use your existing login. For an
-unattended or container setup, export a token first (get one with
-`claude setup-token`, or use an `ANTHROPIC_API_KEY`):
+[![Terminal walkthrough of three assistants sharing selected context](https://raw.githubusercontent.com/h-network/h-agent/develop/assets/demo/walkthrough.gif)](https://github.com/h-network/h-agent/raw/refs/heads/develop/assets/demo/poc.mp4)
 
-```console
-$ export CLAUDE_CODE_OAUTH_TOKEN=sk-ant-...     # your token
-```
+[Watch with sound](https://github.com/h-network/h-agent/raw/refs/heads/develop/assets/demo/poc.mp4) · [Read the transcript](https://github.com/h-network/h-agent/blob/develop/examples/terminal/README.md#transcript)
 
----
+## What lean defaults save
 
-## 5. Run your first agent
+A CLI sends tool descriptions along with your prompt. By default, h-agent keeps shell access and trims optional tools. Lean runs used fewer tokens in **17 of 18** paired comparisons across code review and troubleshooting tasks.
 
-```console
-$ h-agent claude
-❯ whats in my home dir?
+| Local model | Total tokens saved | Tasks passed with full tools | Tasks passed with lean tools |
+| --- | ---: | ---: | ---: |
+| Qwen 35B | 45% | 5 of 9 | 7 of 9 |
+| Qwen 8B | 61% | 3 of 9 | 2 of 9 |
 
-● Your home dir has one non-hidden item: h-agent/ (a directory).
-  The rest is hidden config and state (.bashrc, .claude/, .codex/, .gemini/, ...).
+Each setting had one attempt per CLI and task. Totals include unsuccessful attempts. The smaller model passed fewer tasks with lean tools, so check both cost and accuracy for your work. [See the measurements](https://github.com/h-network/h-agent/blob/develop/README.md#lean-by-default) or [choose a fuller toolset](https://github.com/h-network/h-agent/wiki/Accounts-and-profiles).
 
-# Ctrl-C to exit. Resume later with:  claude --resume <session-id>
-```
+## Choose a guide
 
----
+| I want to… | Start here |
+| --- | --- |
+| Install h-agent, sign in or reopen a native conversation | [Install and launch](https://github.com/h-network/h-agent/wiki/Install-and-launch) |
+| Pass only recent answers to another CLI | [Sessions and context](https://github.com/h-network/h-agent/wiki/Sessions-and-context) |
+| Separate a work login from review settings | [Accounts and profiles](https://github.com/h-network/h-agent/wiki/Accounts-and-profiles) |
+| Compare CLIs on vLLM or Ollama | [Local inference](https://github.com/h-network/h-agent/wiki/Local-inference) |
+| Connect an MCP server or inspect shell commands | [Tools and logs](https://github.com/h-network/h-agent/wiki/Tools-and-logs) |
+| Stream events or supply history from another app | [Scripts and streaming](https://github.com/h-network/h-agent/wiki/Scripts-and-streaming) |
+| Submit HTTP jobs or build a browser client | [HTTP API and SDK](https://github.com/h-network/h-agent/wiki/HTTP-API-and-SDK) |
 
-## 6. See what the agent did
-
-Every session and shell command is captured to
-`~/.local/state/h-agent/commands.jsonl` (mode `600`, private). Read it back with
-`h-agent --log`:
-
-```console
-$ h-agent --log
-2026-10-18T15:28:00Z [claude] #69eb3b64 SessionStart
-2026-10-18T15:28:25Z [claude] #69eb3b64 PreToolUse Bash: ls -la /home/ubuntu
-2026-10-18T15:28:35Z [claude] #69eb3b64 SessionEnd
-```
-
-The `#69eb3b64` tag is the session id, so you can tell concurrent agents apart.
-Capture is on by default (`AGENT_CAPTURE=0` to turn it off) and records
-**commands and metadata only** — never prompts or tool output.
-
----
-
-## 7. Name your agents
-
-Spinning up several agents? Set `AGENT_NAME` and it's recorded on every entry —
-then filter the log by that name:
-
-```console
-$ AGENT_NAME=researcher h-agent claude
-$ h-agent --log researcher
-2026-10-18T15:29:38Z [claude:researcher] #a64ed2e0 SessionStart
-2026-10-18T15:29:45Z [claude:researcher] #a64ed2e0 SessionEnd
-```
-
----
-
-## Next steps
-
-- **Fork a session** (leaves the original untouched): `h-agent fork` — or
-  `h-agent fork <session-id>` for a specific one.
-- **Other CLIs**: `h-agent codex`, `h-agent agy` (both are captured too;
-  filter with `h-agent --log codex` / `h-agent --log agy`).
-- **Tune behavior** via env vars — `AGENT_EFFORT` (reasoning effort, default
-  `high`), `AGENT_CLI` (default CLI), `AGENT_CAPTURE`, `AGENT_CAPTURE_FILE`, and
-  the `AGENT_PROVIDER_*` set for a local inference endpoint. See
-  `h-agent --help`.
+**Which version?** The release installer uses [main](https://github.com/h-network/h-agent/tree/main). It includes the CLI, local sessions and the unversioned HTTP API. The [develop branch](https://github.com/h-network/h-agent/tree/develop) also includes REST v1, the TypeScript SDK and the browser demo. Pages mark those additions explicitly.

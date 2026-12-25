@@ -1,26 +1,23 @@
 **[h-agent](https://github.com/h-network/h-agent/wiki)**
 
-- **[Hands-on feature tour](https://github.com/h-network/h-agent/wiki/Feature-tour)**
-- [Install and sign in](https://github.com/h-network/h-agent/wiki/Feature-tour#install)
-- [Switch CLIs mid-conversation](https://github.com/h-network/h-agent/wiki/Feature-tour#hand-off-a-conversation)
-- [REST and streaming](https://github.com/h-network/h-agent/blob/develop/docs/serve.md)
-- [Telegram](https://github.com/h-network/h-agent/wiki/Feature-tour#continue-in-telegram)
-- [Accounts and profiles](https://github.com/h-network/h-agent/wiki/Feature-tour#switch-accounts)
-- [Local inference](https://github.com/h-network/h-agent/wiki/Feature-tour#try-local-inference)
-- [MCP tools and logs](https://github.com/h-network/h-agent/wiki/Feature-tour#call-an-mcp-tool)
-- [CLI reference](https://github.com/h-network/h-agent/blob/develop/README.md#use)
+- [Watch the walkthrough](https://github.com/h-network/h-agent/blob/develop/assets/demo/handoff.mp4?raw=true)
+- [Copy the commands](https://github.com/h-network/h-agent/blob/develop/docs/demo.md)
+- [Hands-on feature tour](https://github.com/h-network/h-agent/wiki/Feature-tour)
 
-**Earlier guides**
+**Terminal**
 
-Some options and SDK examples here apply to older builds.
-
-- [Install and launch](https://github.com/h-network/h-agent/wiki/Install-and-launch)
-- [Sessions and context](https://github.com/h-network/h-agent/wiki/Sessions-and-context)
+- [Install and sign in](https://github.com/h-network/h-agent/wiki/Install-and-launch)
 - [Accounts and profiles](https://github.com/h-network/h-agent/wiki/Accounts-and-profiles)
 - [Local inference](https://github.com/h-network/h-agent/wiki/Local-inference)
-- [Tools and logs](https://github.com/h-network/h-agent/wiki/Tools-and-logs)
+- [Sessions and context](https://github.com/h-network/h-agent/wiki/Sessions-and-context)
 - [Scripts and streaming](https://github.com/h-network/h-agent/wiki/Scripts-and-streaming)
-- [HTTP API and SDK](https://github.com/h-network/h-agent/wiki/HTTP-API-and-SDK)
-- [Benchmark results](https://github.com/h-network/h-agent/blob/22e623061977b1de2eeb56810ff92e53eab3deb9/benchmarks/results/README.md)
+- [MCP tools and logs](https://github.com/h-network/h-agent/wiki/Tools-and-logs)
+
+**Clients**
+
+- [Browser](https://github.com/h-network/h-agent/wiki/Feature-tour#continue-in-the-browser)
+- [Telegram](https://github.com/h-network/h-agent/wiki/Feature-tour#continue-in-telegram) · [Voice](https://github.com/h-network/h-agent/blob/develop/docs/serve.md#spoken-replies)
+- [HTTPS and device pairing](https://github.com/h-network/h-agent/blob/develop/docs/serve.md#pair-a-native-device)
+- [REST and streaming](https://github.com/h-network/h-agent/wiki/HTTP-API-and-SDK) · [OpenAPI](https://github.com/h-network/h-agent/blob/develop/api/v1/openapi.yaml)
 
 [Release](https://github.com/h-network/h-agent/tree/main) · [Development](https://github.com/h-network/h-agent/tree/develop) · [Issues](https://github.com/h-network/h-agent/issues)

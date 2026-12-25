@@ -1,73 +1,50 @@
 [Home](https://github.com/h-network/h-agent/wiki) / Accounts and profiles
 
-You can use the same review settings with two logins, or change the settings without signing in again.
-
-| Choose | Example | What changes |
+| Choice | What changes | Example |
 | --- | --- | --- |
-| Account | `--account work` | Vendor login and configuration directory |
-| Profile | `--profile quick` | Tuning such as effort, tools and history limits |
-| Session | `--session checkout` | Which local conversation supplies previous turns |
-| Label | `AGENT_NAME=reviewer` | Name shown in the [command log](https://github.com/h-network/h-agent/wiki/Tools-and-logs) |
+| Account | The login and vendor configuration directory | `--account work` |
+| Launch profile | Settings such as endpoint, model, tools and effort | `--profile review` |
+| Session | The saved conversation | `--session ospf` |
 
-All four are optional. A plain launch inherits your vendor environment. Changing the account or profile leaves the current directory and named conversation unchanged.
+**Changing accounts keeps the same named history.** Pick separate session names when two accounts should never receive each other’s messages.
 
 ## Prepare a separate work login
 
 ```bash
-h-agent account prepare claude work
-h-agent account login claude work
-h-agent account status claude work
-AGENT_ACCOUNT=work h-agent claude
+h-agent account list
+h-agent account login codex work
+h-agent account status codex work
+h-agent account list codex
 ```
 
-Preparation creates a private directory if needed. You still sign in through the vendor and approve projects separately. Keep credentials out of profiles and command arguments.
+Codex uses a device code by default. Omit the account name on login for `default`. The unfiltered list groups accounts by provider. Listing accounts checks names only. For Grok, status checks for saved credentials. Grok verifies them at launch.
 
-| CLI | Where the `work` login lives | What the check tells you |
-| --- | --- | --- |
-| Claude Code | `~/.claude-work` | Vendor authentication status |
-| Codex | `~/.codex-work` | Vendor login status |
-| Grok Build | `~/.grok-work` | A readable, nonempty login file exists. It may have expired. |
-| agy | Default account only | Vendor login status |
-
-The same account name on two vendors means two independent logins. If a launch reports conflicting credentials, check whether you already supply a native configuration directory, API key or endpoint. Leave `AGENT_ACCOUNT` unset when managing those yourself.
+For a guided setup, run `h-agent setup claude`, `h-agent setup codex` or `h-agent setup grok`. Add one account name at a time. agy uses a single vendor-managed login. Keep credentials out of launch profiles. [Account storage and sign-in options](https://github.com/h-network/h-agent/blob/develop/docs/profiles.md#vendor-accounts)
 
 ## Define reusable settings
 
-With `jq` installed, add the following entries to `~/.config/h-agent/profiles.json`. Merge them into your existing `profiles` object if you already have one. You can point `AGENT_PROFILE_FILE` at a separate file for testing.
-
-```json
-{
-  "profiles": {
-    "quick": {
-      "effort": "low",
-      "history_turns": 2,
-      "history_age": "2h",
-      "history_budget_bytes": 16384
-    },
-    "full": {
-      "toolset": "full"
-    }
-  }
-}
-```
+Use a fresh profile name. The example uses Bash’s noclobber option so an existing file stays intact. The directory follows `XDG_CONFIG_HOME` when you set it.
 
 ```bash
-h-agent profile check
+(
+  umask 077
+  set -C
+  profiles="${XDG_CONFIG_HOME:-$HOME/.config}/h-agent/profiles"
+  mkdir -p "$profiles" &&
+    echo '{"effort":"medium","skip_permissions":false}' > "$profiles/review.json"
+)
 h-agent profile list
-h-agent run claude --account work --profile quick "Summarize the last change."
-AGENT_PROFILE=full h-agent codex
+h-agent profile check review
 ```
 
-`quick` sets recall limits when a history source is present. It does not create a session by itself. `full` restores the earlier tool defaults. On Claude this includes Bash, Read, Write, Edit, Glob and Grep. Approval settings remain separate.
+Check the output for `review OK`. To choose a local model, [save the profile from a live probe](https://github.com/h-network/h-agent/wiki/Local-inference#save-a-profile).
 
 ## Override a single run
 
 ```bash
-h-agent run codex --profile quick --effort medium "What test would cover this change?"
+h-agent --profile review run codex --account work --session ospf "What change are we reviewing?"
 ```
 
-Here `medium` overrides the profile's `low` for one question. For `run`, explicit tuning flags take priority over environment variables, then profile and vendor preferences. By default h-agent requests high effort and leaves model choice to the vendor. `AGENT_EFFORT=''` delegates effort to the CLI. Model support varies.
+Here `review` selects the launch settings, `work` selects your Codex login and `ospf` selects the transcript. Put `--profile` before `run` so h-agent handles it. To use the work login for an interactive session, run `AGENT_ACCOUNT=work h-agent codex`.
 
-For an interactive launch, choose an h-agent profile with `AGENT_PROFILE`. A native `h-agent codex --profile …` goes to Codex. For a [local endpoint](https://github.com/h-network/h-agent/wiki/Local-inference), use the model served by that endpoint and omit account and model overrides.
-
-[See model preference lists, precedence and MCP selection](https://github.com/h-network/h-agent/blob/main/docs/accounts-and-profiles.md).
+[Per-CLI preferences and precedence](https://github.com/h-network/h-agent/blob/develop/docs/profiles.md#preferences-by-cli) · [Named sessions](https://github.com/h-network/h-agent/wiki/Sessions-and-context)

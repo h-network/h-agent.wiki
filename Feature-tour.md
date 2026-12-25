@@ -1,12 +1,14 @@
 [Home](https://github.com/h-network/h-agent/wiki) / **Hands-on tour** · [develop](https://github.com/h-network/h-agent/tree/develop)
 
-**Tell Claude about a router. Ask Codex to change one fact. Then ask for the new value over HTTP or Telegram.** The router is fictional. You can do the whole handoff without connecting to any network equipment.
+[Watch the 2:16 walkthrough](https://github.com/h-network/h-agent/blob/develop/assets/demo/handoff.mp4?raw=true) · [Follow the exact terminal commands](https://github.com/h-network/h-agent/blob/develop/docs/demo.md)
+
+**Tell Claude about a router. Ask Codex to change one fact. Then ask for the new value in the browser, over HTTP or in Telegram.** The router is fictional. You can do the whole handoff without connecting to any network equipment.
 
 | Pick a demo | What you can verify |
 | --- | --- |
 | [Install](#install) → [Sign in](#sign-in) → [Hand off a conversation](#hand-off-a-conversation) | Two different CLIs remember the same facts. One login also works. |
 | [Stream the answer](#stream-the-answer) · [Control recall](#control-recall) | See which turns were sent, what came back and what was saved. |
-| [Use the API](#use-the-api) · [Continue in Telegram](#continue-in-telegram) | Share the same conversation with another client. |
+| [Use the API](#use-the-api) · [Browser](#continue-in-the-browser) · [Telegram](#continue-in-telegram) | Share the same conversation with another client. |
 | [Switch accounts](#switch-accounts) · [Tune a launch](#tune-a-launch) · [Try local inference](#try-local-inference) | Change the login, settings or model endpoint independently. |
 | [Call an MCP tool](#call-an-mcp-tool) · [Inspect command logs](#inspect-command-logs) | Verify a real tool call with a value generated on your machine. |
 | [Open a native session](#open-a-native-session) · [Clean up](#clean-up) | Resume or fork in a vendor CLI, then remove the tour transcripts. |
@@ -17,7 +19,7 @@
 
 Use a fresh Bash shell on Linux with Git, curl, jq and Python 3.10+ for the full tour. Run the blocks in order in the same shell unless you see **Terminal B**. Use a disposable user or container. The installer configures the current directory as trusted for Claude, and real provider calls may consume credits.
 
-This installs **develop** for the current user. The release installer on `main` has fewer commands. Both the script URL and `H_AGENT_VERSION` below select the development branch.
+This installs **develop** for the current user. Both the script URL and `H_AGENT_VERSION` below select the development branch.
 
 ```bash
 tour_dir=$(mktemp -d /tmp/ospf-XXXXXXXX) && cd "$tour_dir" && git init -q
@@ -25,14 +27,14 @@ tour=${tour_dir##*/}
 printf 'Tour session: %s\n' "$tour"
 
 installer=$(curl -fsSL https://raw.githubusercontent.com/h-network/h-agent/develop/install.sh) &&
-  H_AGENT_VERSION=develop bash -c "$installer"
+  H_AGENT_VERSION=develop H_AGENT_INSTALL_UI=web bash -c "$installer"
 export PATH="$HOME/.local/bin:$PATH"
 command -v h-agent
 h-agent --help
 h-agent serve --help
 ```
 
-Look for `run`, `setup` and `serve`. If they are missing, use `type -a h-agent` to check which install your shell found. If you already have the vendor CLIs, put `H_AGENT_INSTALL_CLIS=0 H_AGENT_INSTALL_UI=1` before `H_AGENT_VERSION=develop` to keep them and install the Telegram client.
+Look for `run`, `setup` and `serve`. If they are missing, use `type -a h-agent` to check which install your shell found. This version of the command installs the browser and Telegram clients. To keep the vendor CLIs already on your PATH, add `H_AGENT_INSTALL_CLIS=0` before `bash`.
 
 ```bash
 export AGENT_SKIP_PERMISSIONS=0 AGENT_MCP=0 AGENT_CAPTURE=0
@@ -53,7 +55,7 @@ h-agent setup claude
 ```
 
 ```bash
-h-agent account login codex default
+h-agent account login codex
 h-agent account status codex default
 ```
 
@@ -86,7 +88,7 @@ h-agent run "$other" --session "$tour" \
   "Move it to area 10 in our notes only. Repeat its name, ID, old area and new area."
 ```
 
-**Look for R1, 10.0.0.1 and the change from area 0 to 10.** Check the same question in a fresh session. The reliable evidence is the history count, even if a model guesses.
+**Look for R1, 10.0.0.1 and the change from area 0 to 10.** Ask for the router name in a fresh session. The reliable evidence is the history count, even if a model guesses.
 
 ```bash
 h-agent run --session "$tour-other" --json \
@@ -94,9 +96,10 @@ h-agent run --session "$tour-other" --json \
   jq '{status,history_turns_included,response}'
 h-agent session list
 h-agent session list --json | jq .
+jq . "$HOME/.h-agent/sessions/$tour.jsonl"
 ```
 
-The other session should show `history_turns_included: 0`. The two session names are independent of the CLI, account and current directory. Saved prompts and replies are plaintext under `~/.h-agent/sessions/`. Choose a different name for private work. Switching providers sends the selected history to the next provider.
+The file should contain the two prompts and their replies. Check for `history_turns_included: 0` in the response from the other session. The two session names are independent of the CLI, account and current directory. Saved prompts and replies are plaintext under `~/.h-agent/sessions/`. Choose a different name for private work. Switching providers sends the selected history to the next provider.
 
 ## Stream the answer
 
@@ -105,10 +108,10 @@ h-agent run --session "$tour" --stream \
   "Give just the current hostname, router ID and area. Do not use tools." |
   tee "$tour_dir/stream.jsonl"
 jq -c 'select(.type=="run.completed") |
-  {provider,model,duration_ms,history_turns_included,response,usage}' "$tour_dir/stream.jsonl"
+  {provider,model,duration_ms,history_turns_included,history_bytes_included,context_tokens,response}' "$tour_dir/stream.jsonl"
 ```
 
-Look for `run.started`, numbered progress events and one terminal event. On the first pass, the run should recall two turns. Use `run.completed.response` for the answer. Concatenating deltas, complete messages and the final response can print it more than once. Available model and usage fields vary by CLI.
+Look for `run.started`, numbered progress events and one terminal event. On the first pass, the run should recall two turns. Use `run.completed.response` for the answer. Concatenating deltas, complete messages and the final response can print it more than once. History bytes count the quoted text h-agent added. The latest model input can include tool results and system instructions. Missing counters appear as `null` in this filter. [Interpret the figures](https://github.com/h-network/h-agent/blob/develop/docs/cli.md#measuring-a-headless-turn).
 
 `--json` returns just the final object. `--stream` streams output. Send a follow-up as another run after this one finishes.
 
@@ -139,6 +142,8 @@ h-agent run --input-format json --json - <<'REQUEST'
 ]}
 REQUEST
 ```
+
+To branch from an earlier exchange, [copy through a saved turn](https://github.com/h-network/h-agent/wiki/Sessions-and-context#fork-from-an-earlier-turn). The copy gets its own session name.
 
 ## Use the API
 
@@ -213,7 +218,7 @@ job=$(post /runs '{"store":false,"prompt":"Draft a 20-line glossary of OSPF term
 }
 ```
 
-Only one job can run at a time. A second submission gets `409 busy`. A `503 startup_timeout` leaves the outcome uncertain, so avoid automatic retries. If replay returns 410, read the run by ID. Recent jobs are held in memory. Saved sessions survive a restart.
+Only one job can run at a time. A second submission gets `409 busy`. A `503 startup_timeout` leaves the outcome uncertain, so avoid automatic retries. If replay returns 410, read the run by ID. Recent jobs are held in memory. Saved sessions survive a restart. For production clients, see [keyed submission retries](https://github.com/h-network/h-agent/blob/develop/docs/serve.md#recover-a-lost-submission), [file uploads and downloads](https://github.com/h-network/h-agent/blob/develop/docs/serve.md#send-and-receive-files) and [pairing a device over HTTPS](https://github.com/h-network/h-agent/blob/develop/docs/serve.md#pair-a-native-device).
 
 Return to **Terminal A** and press **Ctrl-C**. Continue there for the remaining demos. See the [REST guide](https://github.com/h-network/h-agent/blob/develop/docs/serve.md#management) for opt-in account management, probes, MCP templates, logs and local consent, or the [OpenAPI specification](https://github.com/h-network/h-agent/blob/develop/api/v1/openapi.yaml) for all operations.
 
@@ -231,9 +236,25 @@ The server above grants the `read` group. To test another group, restart Termina
 
 For a handoff you actually want, `h-agent serve --consent ID` requires confirmation in a local terminal. Success means the terminal took over. The service cannot tell when that program finishes. Stop the test server before continuing.
 
+## Continue in the browser
+
+Stop the API server first. From Terminal A on the computer running your browser, launch the same conversation with the [web package](https://github.com/h-network/h-agent/blob/develop/docs/install.md#choose-an-interface).
+
+```bash
+h-agent serve --client web "$tour"
+```
+
+Open the URL inside the private file named by the launcher. The link works once within two minutes. Click the clock beside the message box to check the earlier exchanges. Ask **How do we move R1 back to area 0? Only describe the steps.** Wait for the reply, then stop the server with Ctrl+C.
+
+```bash
+tail -1 "$HOME/.h-agent/sessions/$tour.jsonl" | jq
+```
+
+Look for your browser question and the final reply together. The [browser gateway](https://github.com/h-network/h-agent/blob/develop/docs/serve.md#local-web-ui) listens on loopback. Native devices use the separate HTTPS API.
+
 ## Continue in Telegram
 
-The installer normally downloads h-ui. If the client is missing, repeat the install with `H_AGENT_INSTALL_CLIS=0 H_AGENT_INSTALL_UI=1` as described above.
+The installer normally downloads h-ui. If the client is missing, repeat the [install step](#install) with `H_AGENT_INSTALL_CLIS=0` to keep the vendor CLIs.
 
 Use a dedicated [BotFather](https://t.me/BotFather) bot with no other poller or webhook. The authorized chat can use the agent's tools and workspace. Telegram receives your messages even if the model runs locally.
 
@@ -267,11 +288,23 @@ h-agent run "$other" --session "$tour" "What verification word did I send?"
 
 Look for **JUNIPER-97**. The bot name selects a pairing. The session name selects the conversation. To run another bot, use a different token, pairing name and session. [Telegram setup and storage](https://github.com/h-network/h-agent/blob/develop/docs/serve.md#telegram-setup)
 
+### Hear the reply
+
+With the previous poller stopped, install offline Bryce once and start the bot with voice enabled.
+
+```bash
+h-agent setup voice &&
+  h-agent serve --client telegram:tour --voice "$tour"
+```
+
+In Telegram, send `/voice full` to hear a long reply as consecutive notes, `/voice on` for one note or `/voice off` for text. The optional [Edge voice](https://github.com/h-network/h-agent/blob/develop/docs/serve.md#spoken-replies) sends the spoken text to Microsoft. Stop the bot before continuing.
+
 ## Switch accounts
 
 To try two logins for the same provider, run `h-agent setup claude` again. Choose `work` at the profile-name prompt, then enter a second token or choose native login. Each name has its own CLI configuration directory.
 
 ```bash
+h-agent account list
 h-agent account list claude
 h-agent run claude --account work "Reply with READY."
 AGENT_ACCOUNT=work h-agent claude
@@ -285,7 +318,7 @@ h-agent account login codex work
 h-agent account status codex work
 ```
 
-`prepare` creates a directory. `list` shows account names. Neither proves sign-in. Claude and Grok can save a token in a private plaintext file. Codex manages its credentials. agy uses its single native login. [Account details](https://github.com/h-network/h-agent/blob/develop/README.md#vendor-accounts)
+`prepare` creates a directory. `list` shows account names. Neither proves sign-in. Claude and Grok can save a token in a private plaintext file. Codex manages its credentials. agy uses its single native login. [Account details](https://github.com/h-network/h-agent/blob/develop/docs/profiles.md#vendor-accounts)
 
 ## Tune a launch
 
@@ -295,11 +328,12 @@ An account chooses a login. A launch profile chooses defaults such as effort, mo
 profiles="${XDG_CONFIG_HOME:-$HOME/.config}/h-agent/profiles"
 (umask 077 && mkdir -p "$profiles" &&
   printf '%s\n' '{"effort":"medium","skip_permissions":false}' > "$profiles/$tour.json")
-AGENT_LAUNCH_PROFILE="$tour" h-agent run --json "Define OSPF in one sentence."
-AGENT_LAUNCH_PROFILE="$tour" h-agent run --effort '' "Define a link cost."
+h-agent profile check "$tour"
+h-agent --profile "$tour" run --json "Define OSPF in one sentence."
+h-agent --profile "$tour" run --effort '' "Define a link cost."
 ```
 
-The second command asks for the CLI's own effort default. To choose a model for one hosted turn, use `h-agent run claude --model sonnet "Say hello."` with a model your account supports. [Launch profile fields](https://github.com/h-network/h-agent/blob/develop/README.md#launch-profiles)
+The last command asks for the CLI’s own effort default. To choose a model for one hosted turn, use `h-agent run claude --model sonnet "Say hello."` with a model your account supports. [Launch profile fields](https://github.com/h-network/h-agent/blob/develop/docs/profiles.md#launch-profiles)
 
 ## Try local inference
 
@@ -309,13 +343,13 @@ Use the base URL of your own compatible server. The probe lists models and sends
 endpoint=http://127.0.0.1:8000
 h-agent probeProvider "$endpoint"
 h-agent probeProvider "$endpoint" --save-profile "$tour-local"
-AGENT_LAUNCH_PROFILE="$tour-local" h-agent probeProvider
+h-agent --profile "$tour-local" probeProvider
 ```
 
 If Claude shows `OK` for Messages, try the command below. For Responses use `codex`, or for Chat Completions use `grok` with a token-free endpoint. agy has no local route.
 
 ```bash
-AGENT_LAUNCH_PROFILE="$tour-local" h-agent run claude --json \
+h-agent --profile "$tour-local" run claude --json \
   "In one sentence, what does OSPF calculate?" | jq '{provider,model,status,response}'
 ```
 
@@ -377,7 +411,7 @@ For a token stored in a private file, replace `--token-env TOUR_MCP_TOKEN` with 
 
 An empty inventory is a valid result. If the launcher says the token is empty or unreadable, it skipped that server. Check the variable name and export before retrying.
 
-By default, h-agent asks Claude, Codex and Grok to skip provider-managed connectors. A profile with `"cloud_mcp":true` leaves discovery to the vendor. `AGENT_MCP=0` independently skips h-agent registry injection. Native entries can remain, especially with Grok, which persists registrations. agy uses its own configuration. [MCP details](https://github.com/h-network/h-agent/blob/develop/README.md#mcp-servers)
+By default, h-agent asks Claude, Codex and Grok to skip provider-managed connectors. A profile with `"cloud_mcp":true` leaves discovery to the vendor. `AGENT_MCP=0` independently skips h-agent registry injection. Native entries can remain, especially with Grok, which persists registrations. agy uses its own configuration. [MCP details](https://github.com/h-network/h-agent/blob/develop/docs/tools.md#mcp-servers)
 
 ## Inspect command logs
 
@@ -405,7 +439,7 @@ h-agent fork claude
 
 Resume opens the native session picker. Fork starts a copy of the most recent native conversation. `h-agent fork codex` and `h-agent fork grok` ask their respective CLIs to fork. Native session IDs and h-agent transcript names belong to different stores.
 
-The separate [configuration helpers](https://github.com/h-network/h-agent/blob/develop/README.md#named-profiles) are useful for scripts that supply their own CLI directories. `setupConfigDir` shows the current selection. `seedProfile --export codex "$tour"` creates a separate directory and prints an export statement. It leaves the shell unchanged.
+The separate [configuration helpers](https://github.com/h-network/h-agent/blob/develop/docs/profiles.md#named-profiles) are useful for scripts that supply their own CLI directories. `setupConfigDir` shows the current selection. `seedProfile --export codex "$tour"` creates a separate directory and prints an export statement. It leaves the shell unchanged.
 
 ## Clean up
 
@@ -425,4 +459,4 @@ rm -f -- "$profiles/${tour:?}.json" "$profiles/$tour-local.json"
 
 The temporary workspace still contains your demo files. If you tried `seedProfile`, its directory also remains. Inspect it before deleting it. Closing the tour shell clears the temporary environment choices. Accounts, bot pairings and native histories persist. For a completely fresh repeat, discard the demo container.
 
-**Testing a checkout?** From the root of a `develop` checkout with the [test dependencies](https://github.com/h-network/h-agent/blob/develop/README.md#develop), run `make test` for the automated regression suite. It uses local fixtures and needs no vendor credentials.
+**Testing a checkout?** From the root of a `develop` checkout with the [test dependencies](https://github.com/h-network/h-agent/blob/develop/docs/install.md#develop), run `make test` for the automated regression suite. It uses local fixtures and needs no vendor credentials.

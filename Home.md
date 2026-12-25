@@ -1,40 +1,22 @@
-**Use Claude Code, Codex, agy and Grok Build from one command line.** Open your preferred assistant, ask one question from a script, or let another assistant pick up a conversation without pasting the whole transcript.
+**Give Codex a change number. Ask Claude to recall it. Check what Grok actually received.**
 
-## [Start the hands-on feature tour](https://github.com/h-network/h-agent/wiki/Feature-tour)
+[![Bash shows the same question twice. Adding --session ospf brings back CHG-418.](https://raw.githubusercontent.com/h-network/h-agent/develop/assets/demo/handoff.gif)](https://github.com/h-network/h-agent/blob/develop/assets/demo/handoff.mp4?raw=true)
 
-Tell Claude about a fictional router, ask Codex to change its OSPF area and check the result in Telegram. The tour starts with a fresh install and includes commands, expected results and cleanup. You can follow it with a single provider.
+[Watch the 2:16 walkthrough](https://github.com/h-network/h-agent/blob/develop/assets/demo/handoff.mp4?raw=true) · [Copy the commands](https://github.com/h-network/h-agent/blob/develop/docs/demo.md) · [Download the Bash replay](https://github.com/h-network/h-agent/blob/develop/assets/demo/handoff.cast?raw=true)
 
-**Choose your version.** The [tour installer](https://github.com/h-network/h-agent/wiki/Feature-tour#install) selects `develop` for the installer and its downloads. The [release installer](https://github.com/h-network/h-agent/blob/main/README.md#install) selects `main`, an earlier launcher with fewer commands.
+The walkthrough uses three real CLIs with the same local Qwen model. At **00:45**, the question stays the same and only the session flag changes. At **01:08**, open Grok’s transcript to see the quoted history. At **01:39**, continue in the browser.
 
-| I want to… | Try it on `develop` |
+## Try it yourself
+
+| Start here | What you can check |
 | --- | --- |
-| Keep a conversation across providers | [Hand off a conversation](https://github.com/h-network/h-agent/wiki/Feature-tour#hand-off-a-conversation) |
-| Write a script or supply my own history | [Stream the answer](https://github.com/h-network/h-agent/wiki/Feature-tour#stream-the-answer) · [Control recall](https://github.com/h-network/h-agent/wiki/Feature-tour#control-recall) |
-| Build a client | [Try the API with curl](https://github.com/h-network/h-agent/wiki/Feature-tour#use-the-api) · [REST and SSE reference](https://github.com/h-network/h-agent/blob/develop/docs/serve.md) |
-| Chat from a phone | [Pair a Telegram bot](https://github.com/h-network/h-agent/wiki/Feature-tour#continue-in-telegram) |
-| Keep work and personal logins separate | [Switch accounts](https://github.com/h-network/h-agent/wiki/Feature-tour#switch-accounts) |
-| Point a CLI at my own model | [Try local inference](https://github.com/h-network/h-agent/wiki/Feature-tour#try-local-inference) |
-| Check whether a tool really ran | [Call an MCP tool](https://github.com/h-network/h-agent/wiki/Feature-tour#call-an-mcp-tool) · [Inspect command logs](https://github.com/h-network/h-agent/wiki/Feature-tour#inspect-command-logs) |
+| [Install and sign in](https://github.com/h-network/h-agent/wiki/Install-and-launch) | Run one question with your preferred CLI. |
+| [Hand off a conversation](https://github.com/h-network/h-agent/wiki/Sessions-and-context) | Inspect the saved exchange, change CLIs and fork from a specific turn. |
+| [Run the full feature tour](https://github.com/h-network/h-agent/wiki/Feature-tour) | Follow a fictional router change through the terminal, API and chat clients. |
+| [Use a local model](https://github.com/h-network/h-agent/wiki/Local-inference) | Probe your server, save a profile and check the route used by a real run. |
+| [Choose a login or profile](https://github.com/h-network/h-agent/wiki/Accounts-and-profiles) | Change the account, model or effort independently of history. |
+| [Stream a reply](https://github.com/h-network/h-agent/wiki/Scripts-and-streaming) | Read progress as it arrives and save one final answer. |
+| [Connect an app](https://github.com/h-network/h-agent/wiki/HTTP-API-and-SDK) | Submit a job, recover its result, attach a file or pair a device. |
+| [Verify an MCP call](https://github.com/h-network/h-agent/wiki/Tools-and-logs) | Compare a fresh tool result with a value recorded on your machine. |
 
-[Full command reference](https://github.com/h-network/h-agent/blob/develop/README.md#use) · [OpenAPI](https://github.com/h-network/h-agent/blob/develop/api/v1/openapi.yaml)
-
-## Watch a handoff
-
-The video and measurements below come from an earlier build. Use the [feature tour](https://github.com/h-network/h-agent/wiki/Feature-tour) for the current commands.
-
-The video uses a fictional routing incident as one example. Watch how the amount of shared context changes as the assistant changes.
-
-[![Terminal walkthrough of three assistants sharing selected context](https://raw.githubusercontent.com/h-network/h-agent/22e623061977b1de2eeb56810ff92e53eab3deb9/assets/demo/walkthrough.gif)](https://github.com/h-network/h-agent/raw/22e623061977b1de2eeb56810ff92e53eab3deb9/assets/demo/poc.mp4)
-
-[Watch with sound](https://github.com/h-network/h-agent/raw/22e623061977b1de2eeb56810ff92e53eab3deb9/assets/demo/poc.mp4) · [Read the transcript](https://github.com/h-network/h-agent/blob/22e623061977b1de2eeb56810ff92e53eab3deb9/examples/terminal/README.md#transcript)
-
-## Earlier benchmark results
-
-The benchmark compared a full toolset with a smaller one that kept shell access. Lean runs used fewer tokens in **17 of 18** paired comparisons across code review and troubleshooting tasks.
-
-| Local model | Total tokens saved | Tasks passed with full tools | Tasks passed with lean tools |
-| --- | ---: | ---: | ---: |
-| Qwen 35B | 45% | 5 of 9 | 7 of 9 |
-| Qwen 8B | 61% | 3 of 9 | 2 of 9 |
-
-Each setting had one attempt per CLI and task. Totals include unsuccessful attempts. The smaller model passed fewer tasks with lean tools, so check both cost and accuracy for your work. [See the measurements](https://github.com/h-network/h-agent/blob/22e623061977b1de2eeb56810ff92e53eab3deb9/benchmarks/results/README.md).
+These guides follow [develop](https://github.com/h-network/h-agent/tree/develop). For the released version, use [main](https://github.com/h-network/h-agent/tree/main). Agents run as your OS user. [Check permissions](https://github.com/h-network/h-agent/blob/develop/docs/cli.md#permissions) before you start.

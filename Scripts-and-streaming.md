@@ -50,25 +50,26 @@ For a live preview, append `assistant.delta` fragments to a draft. Replace that 
 
 A completed run exits `0`. Common nonzero codes include `1` for a failed run, `2` for invalid syntax, `127` for a missing executable and `130` for cancellation. With Bash `pipefail`, a failed launcher still makes the pipeline fail when `jq` succeeds.
 
+The launcher reads its input once. If a new message arrives while the process runs, keep it in your application and send [one or two follow-ups](https://github.com/h-network/h-agent/blob/develop/docs/cli.md#follow-ups-during-a-run) in the next call. For repeated identical tool calls, inspect [the repetition fields](https://github.com/h-network/h-agent/blob/develop/docs/cli.md#repeated-tool-calls) before deciding whether to stop a run.
+
 ## Supply history from your application
 
-When the caller owns the conversation, send the new prompt and complete earlier pairs on stdin. The example asks for plain text back. Add `--json` or `--stream` to change only the output.
+When the caller owns the conversation, send the new prompt and complete earlier pairs on stdin. The example limits the rendered history to 16 KiB and asks for plain text back. Add `--json` or `--stream` to change only the output.
 
 ```bash
-h-agent run codex --input-format json - <<'REQUEST'
+h-agent run codex --input-format json --history-bytes 16K - <<'REQUEST'
 {
   "prompt": "Which status code should the test expect?",
   "history": [
     {"role": "user", "content": "The checkout API returns 429 when the rate limit is exceeded."},
     {"role": "assistant", "content": "I will check the rate limit response."}
-  ],
-  "history_budget_bytes": 16384
+  ]
 }
 REQUEST
 ```
 
-Supply user/assistant pairs oldest first. An age filter requires a UTC `completed_at` on each assistant message. Plain stdin stays plain text unless you opt into JSON. Unknown fields, duplicate keys and `--session` combined with an explicit `history` array are rejected.
+Supply user/assistant pairs oldest first. An age filter requires a UTC `completed_at` on each assistant message. Plain stdin stays plain text unless you opt into JSON. Use CLI flags for recall limits. Unknown fields, duplicate keys and combining `--session` with JSON input are rejected.
 
 h-agent formats only the selected dialogue and current prompt for the model. The caller owns persistence and retries. Save the original prompt and successful response once. Avoid prepending another transcript.
 
-[Run reference](https://github.com/h-network/h-agent/blob/main/docs/run.md) · [History schema and limits](https://github.com/h-network/h-agent/blob/main/docs/sessions.md) · [Use HTTP instead](https://github.com/h-network/h-agent/wiki/HTTP-API-and-SDK)
+[Run reference](https://github.com/h-network/h-agent/blob/develop/docs/cli.md#headless-runs) · [History schema and limits](https://github.com/h-network/h-agent/blob/develop/docs/cli.md#caller-managed-history) · [Use HTTP instead](https://github.com/h-network/h-agent/wiki/HTTP-API-and-SDK)

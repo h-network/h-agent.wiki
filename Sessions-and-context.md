@@ -1,69 +1,81 @@
 [Home](https://github.com/h-network/h-agent/wiki) / Sessions and context
 
-A named session lets you carry selected questions and answers from one CLI to another. Each call starts a new vendor process. h-agent reads the conversation from disk, chooses recent exchanges and sends them as quoted text ahead of the new question.
-
 ## Try a handoff you can verify
 
-Run these commands from a trusted Git checkout with the chosen CLIs authenticated. You can substitute one CLI throughout.
+[Watch the example](https://github.com/h-network/h-agent/blob/develop/assets/demo/handoff.mp4?raw=true) · [Use the local Qwen profile from the video](https://github.com/h-network/h-agent/blob/develop/docs/demo.md)
+
+These commands assume you [signed in](https://github.com/h-network/h-agent/wiki/Install-and-launch#choose-a-cli) to Codex and Claude. Work in a trusted Git checkout. Run `h-agent session list` first. Choose a fresh name throughout if you already have an `ospf` conversation.
+
+Give only Codex the change number, then read the file h-agent wrote.
 
 ```bash
-h-agent run claude --session rollout \
-  "Our release is named Juniper. Its rollback threshold is 2% errors. Acknowledge both facts."
-h-agent run codex --session rollout \
-  "What is the release name and when should we roll back?"
-h-agent run agy --session rollout --history-turns 1 \
-  "Turn those facts into a one-line alert."
+h-agent run codex --session ospf "CHG-418 moves R1 from OSPF area 0 to 10. Just reply OK."
+jq . ~/.h-agent/sessions/ospf.jsonl
 ```
 
-Codex should be able to name Juniper and the 2% threshold. agy receives only the Codex question and answer. If that reply left out a detail, agy cannot recover it from the first exchange. Increase `--history-turns` to include it.
-
-To check exactly how much history h-agent sent, inspect the final record with `jq`.
+Ask Claude the question once without history.
 
 ```bash
-h-agent run grok --session rollout --history-turns 1 --json \
-  "Suggest a title for this alert." |
-  jq '{response, history_turns_included, history_truncated}'
+h-agent run claude "Did I give you a CHG number?"
 ```
 
-The count measures complete earlier exchanges. A true `history_truncated` means h-agent omitted some available history.
+Press **↑** in Bash. Add `--session ospf` and a space before the first quote. Leave the question unchanged.
+
+```bash
+h-agent run claude --session ospf "Did I give you a CHG number?"
+jq -r '.prompt' ~/.h-agent/sessions/ospf.jsonl
+```
+
+After two successful saved turns, the file should contain the original change and one copy of the question. The standalone call stayed out of this session. To check the actual input forwarded to another CLI, [open Grok’s transcript](https://github.com/h-network/h-agent/blob/develop/docs/demo.md).
 
 ## Give one assistant a fresh view
 
 ```bash
-h-agent run codex --session rollout --history-turns 0 \
-  "Suggest two general safeguards for a release."
+h-agent run codex --session ospf --history-turns 0 --json "What is an OSPF area?" |
+  jq '{history_turns_included, history_bytes_included, response}'
 ```
 
-This call receives no earlier exchanges. It still saves the new question and answer on success. For a completely separate question, omit `--session`. For a parallel line of work, choose another name.
+Expect zero prior turns and zero history bytes. A successful answer is still saved. Omit `--session` for a one-off run.
 
 | Limit | Example | Default |
 | --- | --- | --- |
-| Complete exchanges | `--history-turns 5` | 3, with a maximum of 64 |
-| Time since completion | `--history-age 2h` | No cutoff. Accepts minutes, hours or days |
-| Rendered history size | `--history-bytes 16K` | 30 KiB, with a maximum of 1 MiB |
+| Complete exchanges | `--history-turns 5` | 3 |
+| Age since completion | `--history-age 2h` | No cutoff |
+| Rendered history size | `--history-bytes 16K` | 30 KiB |
 
-You can combine all three. h-agent starts with the newest eligible pairs and stops when the next pair will not fit. It presents the selected pairs oldest first. The current question stays outside the history budget. Changing a limit leaves the saved conversation intact.
+h-agent selects the most recent complete pairs that fit and quotes them in chronological order. The current question stays outside the history budget. [Inspect history bytes and model input](https://github.com/h-network/h-agent/blob/develop/docs/cli.md#measuring-a-headless-turn).
+
+## Fork from an earlier turn
+
+```bash
+h-agent session fork ospf rollback --turn 1
+jq . ~/.h-agent/sessions/rollback.jsonl
+h-agent run codex --session rollback "How would I undo this change?"
+```
+
+Use an unused destination. The copy includes the first exchange. Further turns in `rollback` leave `ospf` untouched. You can also [fork by run ID](https://github.com/h-network/h-agent/blob/develop/docs/cli.md#fork-a-saved-conversation).
 
 ## Find or forget a conversation
 
-```bash
-h-agent session list
-h-agent session list --json
-```
+`h-agent session list` lists local names. Use `h-agent session forget rollback` only when you want to delete that local copy. Vendor histories and command logs have separate lifetimes.
 
-The first successful turn creates `~/.h-agent/sessions/rollout.jsonl`. Each completed exchange includes the original question, final answer, run ID and completion time. These files are private to the OS user and contain plain text.
-
-**A session name follows you across directories, vendor accounts and profiles.** Use distinct names for separate projects. Each vendor you select can see the recalled text. Avoid putting secrets in a conversation.
-
-When you want to delete that local copy, run `h-agent session forget rollout`. Vendor transcripts, [command logs](https://github.com/h-network/h-agent/wiki/Tools-and-logs) and backups have separate lifetimes.
+**Session names span working directories, logins and launch profiles.** Saved text is plaintext. Each provider you select receives the recalled history. Use different names for projects that must stay separate.
 
 ## Choose where history lives
 
-| How you work | Who keeps the conversation |
+| How you work | Where to check |
 | --- | --- |
-| `h-agent claude` and other native interfaces | The vendor CLI manages its own history, resume and fork. |
-| `h-agent run … --session rollout` | h-agent stores a local file for your OS user. |
-| [HTTP jobs](https://github.com/h-network/h-agent/wiki/HTTP-API-and-SDK) with `conversation_id` | The service keeps files within the caller's authorized scope. |
-| [Structured stdin](https://github.com/h-network/h-agent/wiki/Scripts-and-streaming#supply-history-from-your-application) | Your app keeps the transcript and sends the pairs it wants considered. |
+| `h-agent run … --session ospf` | `~/.h-agent/sessions/ospf.jsonl` |
+| `h-agent serve ospf` | The startup conversation uses that same file. Additional conversation IDs have their own [server scope](https://github.com/h-network/h-agent/blob/develop/docs/serve.md#manage-transcripts). |
+| `h-agent claude` | Claude’s native session, accessible through the commands below |
+| [Structured stdin](https://github.com/h-network/h-agent/wiki/Scripts-and-streaming#supply-history-from-your-application) | Your application supplies the history and saves the result. |
 
-Using the same name across these stores does not synchronize them. A system such as h-mesh can keep its own conversation mapping and history while h-agent handles the selection and formatting. [Read the storage and input rules](https://github.com/h-network/h-agent/blob/main/docs/sessions.md).
+## Inspect an interactive session
+
+After an interactive turn, run this from the same directory and account.
+
+```bash
+h-agent session info claude --json | jq
+```
+
+Copy the reported `session_id` into `h-agent session export claude UUID --json`, replacing `UUID`. Substitute `codex`, `grok` or `agy` for a different CLI. Check `observed_at`, `estimated` and any `reason` before using a reading. Missing values are unknown. [Native context](https://github.com/h-network/h-agent/blob/develop/docs/cli.md#check-interactive-context) · [Dialogue export](https://github.com/h-network/h-agent/blob/develop/docs/cli.md#export-interactive-dialogue)
